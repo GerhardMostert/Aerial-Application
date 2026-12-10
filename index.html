@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aerial Chemicals Register</title>
+<meta name="claude:search" content="A searchable register of agricultural remedies registered for aerial application, styled as a field document. It loads an Excel workbook of label lines, groups them by product, and lets you filter by crop group, crop, toxicity class and target to see the aerial dose, restrictions and re-entry interval for each product.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+/* VOICE: a working field document — clear, official, nothing decorative (matches the Aerial Application Report)
+   IDEA: the register sheet kept in the hangar office next to the job cards
+   PICTURE: the search box and the yellow key figures at the top of the sheet
+   COLOUR/TYPE: paper white, field green ink, ag-plane yellow only behind the key figures; Barlow
+   LAYOUT: one sheet, sections down the page, Notion-style table that stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eef1ec,#0d1410);--paper:light-dark(#fff,#151e18);--ink:light-dark(#14201a,#e6ede7);--mute:light-dark(#5b6b61,#9aab9f);--line:light-dark(#d3dbd5,#2a3830);--green:light-dark(#2f5d3a,#8fc79c);--yel:#f2c230;--warn:light-dark(#9b2c1f,#ff9b8a);--field:light-dark(#f6f8f5,#1b261f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:20px;color:var(--green);margin-bottom:12px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--green);margin:0}
+input:focus,select:focus,button:focus-visible,label.btn:focus-within{outline:3px solid var(--yel);outline-offset:1px}
+button,label.btn{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--green);background:var(--paper);color:var(--green);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+label.btn{margin:0;font-size:16px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-bottom:4px}
+[hidden]{display:none!important}
+.sheet{max-width:1100px;margin:16px auto 24px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+section{padding:22px clamp(16px,3.5vw,36px);border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:14px}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{max-width:1100px;margin:16px auto 0;padding:0 16px;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
+.bar .note{margin-right:auto}
+.bar input[type=file]{display:none}
+.head{padding:26px clamp(16px,3.5vw,36px)}
+.head h1{font-size:clamp(30px,5vw,44px)}
+.co{font-weight:600;font-size:18px;color:var(--green);margin-bottom:2px}
+.head .sub{color:var(--mute);margin:6px 0 0;max-width:62ch}
+</style>
+<div class="bar">
+  <span class="note" id="src">Loading list…</span>
+  <label class="btn" for="imp">Import Excel<input type="file" id="imp" accept=".xlsx,.xls,.csv"></label>
+  <button type="button" id="reset" hidden>Use site list</button>
+</div>
+<main class="sheet">
+<div class="head">
+  <div class="co">Orsmond Aerial Spray (Pty) Ltd BHM</div>
+  <h1>Aerial Chemicals Register</h1>
+  <p class="sub">Agricultural remedies registered for application by aircraft under Act No. 36 of 1947, with the aerial dose for every crop and target on the label.</p>
+</div>
+
+<style>
+.safe{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;padding:0 clamp(16px,3.5vw,36px) 24px}
+.card{border:1px solid var(--line);border-radius:8px;padding:16px 18px;background:var(--field)}
+.card.key{background:var(--yel);border-color:var(--yel);color:#14201a}
+.card .big{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:clamp(34px,6vw,48px);line-height:1}
+.card .lab{font-size:13px;font-weight:600;margin-bottom:6px}
+.card .sub{font-size:15px;margin-top:6px}
+</style>
+<div class="safe">
+  <div class="card key"><div class="lab">Products showing</div><div class="big" id="kProd">—</div><div class="sub" id="kProdSub">&nbsp;</div></div>
+  <div class="card key"><div class="lab">Aerial label lines</div><div class="big" id="kLines">—</div><div class="sub" id="kLinesSub">&nbsp;</div></div>
+  <div class="card"><div class="lab">List pulled from Agri-Intel</div><div class="big" id="kDate" style="font-size:clamp(26px,4vw,34px)">—</div><div class="sub">Always read the label before spraying.</div></div>
+</div>
+
+<style>
+.qrow{grid-column:1/-1}
+#q{font-size:18px;min-height:52px}
+.chk{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);margin:0;min-height:44px}
+</style>
+<section>
+  <h2>Search</h2>
+  <form class="grid" id="sform" role="search">
+    <div class="qrow"><label for="q">Product, active ingredient, L number, holder, crop or pest</label><input id="q" type="search" autocomplete="off" placeholder="e.g. bollworm, cypermethrin, L5409, Polytrin"></div>
+    <div><label for="grp">Crop group</label><select id="grp"><option value="">All crop groups</option></select></div>
+    <div><label for="crop">Crop or use</label><select id="crop"><option value="">All crops</option></select></div>
+    <div><label for="tox">Toxicity class</label><select id="tox">
+      <option value="">All classes</option><option value="Ia">Ia – Very toxic</option><option value="Ib">Ib – Toxic</option><option value="II">II – Harmful</option><option value="III">III – Caution</option><option value="IV">IV</option><option value="-">Not shown</option>
+    </select></div>
+    <div><label for="sort">Sort by</label><select id="sort"><option value="name">Product name</option><option value="ai">Active ingredient</option><option value="reg">L number</option><option value="lines">Most label lines</option></select></div>
+    <div><label class="chk"><input type="checkbox" id="mkt" checked> Hide "registered but not marketed"</label></div>
+    <div style="display:flex;align-items:flex-end"><button type="button" id="clear" style="width:100%">Clear search</button></div>
+  </form>
+</section>
+
+<style>
+.db{border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+.nt{font-size:15px}
+.nt>thead th{font-weight:500;font-size:14px;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+.nt>thead th+th,.nt>tbody>tr.p>td+td{border-left:1px solid var(--line)}
+.nt>tbody>tr.p>td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.nt>tbody>tr.p:hover{background:var(--field)}
+.pn{font-weight:600}
+.lno{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:14px;background:var(--green);color:var(--paper);border-radius:4px;padding:1px 8px;white-space:nowrap;display:inline-block;margin-top:2px}
+.small{font-size:13px;color:var(--mute)}
+.nm{font-size:12px;font-weight:600;background:var(--warn);color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+.tx{display:inline-block;min-width:38px;text-align:center;font-weight:700;font-size:13px;border-radius:4px;padding:2px 6px;white-space:nowrap}
+.t-Ia{background:#9a0404;color:#fff}.t-Ib{background:#fe0000;color:#fff}.t-II{background:#f9e526;color:#14201a}.t-III{background:#1775e9;color:#fff}.t-IV{background:#85b638;color:#14201a}.t--{border:1px solid var(--line);color:var(--mute);font-weight:500}
+.dose{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:17px;white-space:nowrap}
+.more{min-height:36px;padding:0 12px;font-size:14px;margin-top:6px}
+tr.d>td{padding:0 10px 14px;border-bottom:1px solid var(--line);background:var(--field)}
+.lt{font-size:14px;background:var(--paper);border:1px solid var(--line);border-radius:6px}
+.lt th{font-weight:500;font-size:13px;color:var(--mute);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.lt td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.lt tr:last-child td{border-bottom:0}
+.empty{color:var(--mute);padding:24px 0;text-align:center}
+mark{background:var(--yel);color:#14201a;border-radius:2px}
+.pager{display:flex;justify-content:center;margin-top:14px}
+@media(max-width:700px){.nt{font-size:14px}.stack>thead{display:none}.stack>tbody>tr.p{display:grid;padding-block:10px}.stack>tbody>tr.p>td{display:flow-root;border:0!important;padding:3px 0;padding-inline-start:7.5em}.stack>tbody>tr.p>td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}.stack>tbody>tr.p>td:empty{display:none}.lt thead{display:none}.lt tr{display:grid;padding:6px 8px;border-bottom:1px solid var(--line)}.lt td{border:0;padding:2px 0 2px 6.5em}.lt td::before{content:attr(data-l);float:left;width:6em;margin-left:-6.5em;color:var(--mute)}.lt td:empty{display:none}}
+</style>
+<section>
+  <h2>Registered for aerial application</h2>
+  <div class="db">
+    <table class="nt stack"><thead><tr><th>Product</th><th>Active ingredient</th><th>Toxicity</th><th>Crops / uses by air</th><th id="doseH">Label lines</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+  <div class="empty" id="empty" hidden>No matching products. Try a shorter search or clear the filters.</div>
+  <div class="pager"><button type="button" id="moreP" hidden>Show more products</button></div>
+  <p class="note" style="margin:14px 0 0">Source: Agri-Intel (CropLife South Africa) label database, application type "Aerial application". This register is a quick reference and does not replace the registered label, SANS 10118 or the Registrar of Act No. 36 of 1947.</p>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+{
+const DATA_FILE = 'Aerial Registered Agrochemicals SA.xlsx';
+const LINES_SHEET = 'Aerial label lines';
+const PAGE = 60;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let products = [], allLines = 0, shown = PAGE, siteBook = null;
+const open = new Set();
+
+// column names in the workbook -> short keys
+const MAP = {'Toxicity class':'tox','Trade name':'name','Reg. no.':'reg','Active ingredient':'ai','Registration holder':'holder','Crop group':'grp','Crop or use':'crop','Target':'target','Scientific name':'sci','Dosage':'dose','Comments on dosage':'comments','Water volume mentioned':'water','Herbicide application stage':'stage','Restrictions':'restrict','Maximum applications':'maxapp','Application instructions':'instr','Mixing partners':'mix','Adjuvants':'adj','Re-entry interval':'rei','Level of control':'level','Registration status':'status'};
+
+function readBook(wb){
+  const ws = wb.Sheets[LINES_SHEET] || wb.Sheets[wb.SheetNames.find(n => /label lines/i.test(n)) || wb.SheetNames[0]];
+  const raw = XLSX.utils.sheet_to_json(ws, {defval:'', raw:false});
+  const lines = raw.map(r => { const o = {}; for (const k in r) o[MAP[k.trim()] || k.trim()] = String(r[k]).trim(); return o; }).filter(l => l.name || l.reg);
+  let pulled = '';
+  const about = wb.Sheets['About'];
+  if (about) for (const r of XLSX.utils.sheet_to_json(about, {header:1, defval:''})) if (/pulled on/i.test(r[0])) pulled = String(r[1]);
+  return {lines, pulled};
+}
+
+function build({lines, pulled}, label){
+  const by = new Map();
+  for (const l of lines){
+    const key = l.reg || l.name;
+    let p = by.get(key);
+    if (!p){ p = {name:l.name, reg:l.reg, ai:l.ai, holder:l.holder, toxC:{}, lines:[], crops:new Set(), grps:new Set(), nm:false}; by.set(key, p); }
+    p.lines.push(l); p.crops.add(l.crop); p.grps.add(l.grp);
+    if (l.tox) p.toxC[l.tox] = (p.toxC[l.tox] || 0) + 1;
+    if (/not marketed/i.test(l.status)) p.nm = true;
+    l._hay = [l.crop, l.target, l.sci, l.dose, l.comments, l.restrict, l.instr, l.mix].join(' ').toLowerCase();
+  }
+  products = [...by.values()].map(p => {
+    const t = Object.entries(p.toxC).sort((a,b) => b[1]-a[1])[0];
+    p.tox = t ? t[0] : '-';
+    p.crops = [...p.crops].sort((a,b) => a.localeCompare(b)); p.grps = [...p.grps];
+    p._hay = [p.name, p.reg, p.ai, p.holder].join(' ').toLowerCase();
+    p.nmAll = p.lines.every(l => /not marketed/i.test(l.status));
+    return p;
+  });
+  allLines = lines.length;
+  const groups = [...new Set(lines.map(l => l.grp).filter(Boolean))].sort();
+  $('grp').innerHTML = '<option value="">All crop groups</option>' + groups.map(g => `<option>${esc(g)}</option>`).join('');
+  fillCrops();
+  $('kDate').textContent = pulled || '—';
+  $('src').textContent = 'List: ' + label;
+  open.clear(); shown = PAGE; render();
+}
+
+function fillCrops(){
+  const g = $('grp').value, cur = $('crop').value;
+  const set = new Set();
+  for (const p of products) for (const l of p.lines) if (!g || l.grp === g) set.add(l.crop);
+  const cs = [...set].filter(Boolean).sort((a,b) => a.localeCompare(b));
+  $('crop').innerHTML = '<option value="">All crops</option>' + cs.map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
+}
+
+const hl = (s, words) => {
+  let h = esc(s);
+  for (const w of words){ if (w.length < 2) continue;
+    h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }
+  return h;
+};
+
+function matchLines(p, words, g, crop){
+  return p.lines.filter(l => (!g || l.grp === g) && (!crop || l.crop === crop) &&
+    words.every(w => p._hay.includes(w) || l._hay.includes(w)));
+}
+
+function render(){
+  const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const g = $('grp').value, crop = $('crop').value, tox = $('tox').value, hideNm = $('mkt').checked, sk = $('sort').value;
+  const list = [];
+  let lineCount = 0;
+  for (const p of products){
+    if (tox && p.tox !== tox) continue;
+    if (hideNm && p.nmAll) continue;
+    const ml = matchLines(p, words, g, crop).filter(l => !hideNm || !/not marketed/i.test(l.status));
+    if (!ml.length) continue;
+    list.push({p, ml}); lineCount += ml.length;
+  }
+  const cmp = {name:(a,b) => a.p.name.localeCompare(b.p.name), ai:(a,b) => a.p.ai.localeCompare(b.p.ai) || a.p.name.localeCompare(b.p.name),
+    reg:(a,b) => a.p.reg.localeCompare(b.p.reg, undefined, {numeric:true}), lines:(a,b) => b.ml.length - a.ml.length}[sk];
+  list.sort(cmp);
+  $('kProd').textContent = list.length.toLocaleString();
+  $('kProdSub').textContent = `of ${products.length.toLocaleString()} products in the list`;
+  $('kLines').textContent = lineCount.toLocaleString();
+  $('kLinesSub').textContent = crop ? `aerial uses on ${crop}` : `of ${allLines.toLocaleString()} crop/target lines`;
+  $('doseH').textContent = crop ? `Aerial dose on ${crop}` : 'Label lines';
+  $('empty').hidden = list.length > 0;
+  $('moreP').hidden = list.length <= shown;
+  $('rows').innerHTML = list.slice(0, shown).map(({p, ml}) => {
+    const key = p.reg || p.name, isOpen = open.has(key);
+    const cropsShown = crop ? [crop] : [...new Set(ml.map(l => l.crop))];
+    const cropTxt = cropsShown.slice(0, 10).map(c => hl(c, words)).join(', ') + (cropsShown.length > 10 ? ` <span class="small">+${cropsShown.length - 10} more</span>` : '');
+    const doses = crop ? [...new Set(ml.map(l => l.dose).filter(Boolean))] : [];
+    const last = crop
+      ? `<span class="dose">${doses.slice(0,3).map(esc).join('<br>') || '—'}</span>${doses.length > 3 ? `<div class="small">+${doses.length - 3} more rates</div>` : ''}`
+      : `<span class="dose">${ml.length}</span>`;
+    return `<tr class="p">
+      <td data-l="Product"><div class="pn">${hl(p.name, words)}${p.nm ? '<span class="nm">Not marketed</span>' : ''}</div><span class="lno">${hl(p.reg || '—', words)}</span><div class="small">${hl(p.holder, words)}</div></td>
+      <td data-l="Active">${hl(p.ai, words)}</td>
+      <td data-l="Toxicity"><span class="tx t-${esc(p.tox)}">${p.tox === '-' ? '—' : esc(p.tox)}</span></td>
+      <td data-l="Crops">${cropTxt}</td>
+      <td data-l="${crop ? 'Aerial dose' : 'Lines'}">${last}<div><button type="button" class="more" data-k="${esc(key)}" aria-expanded="${isOpen}">${isOpen ? 'Hide' : 'Show'} ${ml.length} label line${ml.length > 1 ? 's' : ''}</button></div></td>
+    </tr>${isOpen ? detail(ml, words) : ''}`;
+  }).join('');
+}
+
+function detail(ml, words){
+  const rows = ml.slice().sort((a,b) => (a.crop + a.target).localeCompare(b.crop + b.target)).map(l => `<tr>
+    <td data-l="Crop">${hl(l.crop, words)}</td>
+    <td data-l="Target">${hl(l.target, words)}${l.sci ? `<div class="small">${esc(l.sci)}</div>` : ''}</td>
+    <td data-l="Dose"><b>${esc(l.dose)}</b>${l.water ? `<div class="small">Water: ${esc(l.water)}</div>` : ''}</td>
+    <td data-l="Notes">${esc([l.comments, l.instr, l.stage && ('Stage: ' + l.stage)].filter(Boolean).join(' · '))}${l.mix ? `<div class="small">Mix: ${esc(l.mix)}</div>` : ''}</td>
+    <td data-l="Max apps">${esc(l.maxapp)}</td>
+    <td data-l="Re-entry">${esc(l.rei)}</td>
+    <td data-l="Restrictions">${esc(l.restrict)}${/not marketed/i.test(l.status) ? '<div class="small" style="color:var(--warn)">Registered but not marketed</div>' : ''}</td>
+  </tr>`).join('');
+  return `<tr class="d"><td colspan="5"><table class="lt"><thead><tr><th>Crop</th><th>Target</th><th>Aerial dose</th><th>Comments and instructions</th><th>Max apps</th><th>Re-entry</th><th>Restrictions</th></tr></thead><tbody>${rows}</tbody></table></td></tr>`;
+}
+
+$('rows').addEventListener('click', e => {
+  const b = e.target.closest('button.more'); if (!b) return;
+  const k = b.dataset.k; open.has(k) ? open.delete(k) : open.add(k); render();
+});
+$('sform').addEventListener('submit', e => { e.preventDefault(); render(); });
+let tmr; $('q').addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { shown = PAGE; render(); }, 150); });
+$('grp').addEventListener('change', () => { $('crop').value = ''; fillCrops(); shown = PAGE; render(); });
+['crop','tox','sort','mkt'].forEach(id => $(id).addEventListener('change', () => { shown = PAGE; render(); }));
+$('moreP').addEventListener('click', () => { shown += PAGE; render(); });
+$('clear').addEventListener('click', () => {
+  $('q').value = ''; $('grp').value = ''; fillCrops(); $('crop').value = ''; $('tox').value = ''; shown = PAGE; open.clear(); render(); $('q').focus();
+});
+$('imp').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = readBook(XLSX.read(await f.arrayBuffer(), {type:'array'}));
+    if (!data.lines.length || !('name' in data.lines[0])) throw new Error('no rows');
+    $('reset').hidden = !siteBook;
+    build(data, f.name + ' (imported on this device)');
+  } catch(err){ $('src').textContent = 'Could not read that file. Use the Agri-Intel aerial workbook (sheet "' + LINES_SHEET + '").'; }
+});
+$('reset').addEventListener('click', () => { if (siteBook){ $('reset').hidden = true; build(siteBook, DATA_FILE); } });
+
+(async () => {
+  if (typeof XLSX === 'undefined'){ $('src').textContent = 'The Excel reader did not load. Check your internet connection.'; return; }
+  try {
+    const res = await fetch(encodeURI(DATA_FILE), {cache:'no-cache'});
+    if (!res.ok) throw new Error(res.status);
+    siteBook = readBook(XLSX.read(await res.arrayBuffer(), {type:'array'}));
+    build(siteBook, DATA_FILE);
+  } catch(err){
+    $('src').textContent = 'No list found next to this page. Click "Import Excel" to load the aerial workbook.';
+    $('empty').hidden = false; $('empty').textContent = 'No list loaded yet.';
+  }
+})();
+}
+</script>
+</body>
+</html>
